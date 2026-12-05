@@ -21,6 +21,23 @@ export interface AcademicTerm extends AcademicTermRef {
 
 export type Weekday = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
+/** Course facts the timetable response carries beside each class; every field may be missing upstream. */
+export interface CourseDetails {
+  courseCode: string | null;
+  credits: number | null;
+  totalHours: number | null;
+  /** Hours by kind as the campus labels them, such as 讲课学时 or 上机学时. */
+  hours: readonly { label: string; hours: number }[];
+  /** 考试 or 考查. */
+  assessment: string | null;
+  /** Course nature, such as 专业 or 通识. */
+  nature: string | null;
+  category: string | null;
+  /** Teaching language, such as 中文教学 or 双语教学. */
+  teachingMode: string | null;
+  retake: boolean;
+}
+
 export interface TimetableMeeting {
   /** Teaching-class identifier. It must never be derived from a student id. */
   sourceId: string | null;
@@ -32,6 +49,7 @@ export interface TimetableMeeting {
   endPeriod: number;
   weeks: readonly number[];
   kind: 'regular' | 'practice' | 'other';
+  details?: CourseDetails;
 }
 
 export interface TimetablePeriod {
@@ -55,6 +73,7 @@ export interface TimetableUntimedCourse {
   location: string | null;
   weeks: readonly number[];
   kind: 'practice' | 'other';
+  details?: CourseDetails;
 }
 
 export type TimetableUnresolvedSourceField =

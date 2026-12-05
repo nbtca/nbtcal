@@ -2,6 +2,7 @@ import {
   TimetableError,
   type AcademicTerm,
   type AcademicTermRef,
+  type CourseDetails,
   type Timetable,
   type TimetableCalendarDay,
   type TimetableMeeting,
@@ -308,7 +309,47 @@ function parseUntimedPractice(value: unknown): TimetableUntimedCourse | null {
     location: scalarString(value, ['cdmc', 'CDMC']),
     weeks,
     kind: 'practice',
+    ...detailsOf(value),
   };
+}
+
+function parseDecimal(value: string | null): number | null {
+  if (!value || !/^\d+(?:\.\d+)?$/.test(value)) return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function parseHours(value: string | null): { label: string; hours: number }[] {
+  if (!value) return [];
+  return value.split(/[,，;；]/).flatMap((part) => {
+    const match = /^\s*([^:：]+?)\s*[:：]\s*(\d+(?:\.\d+)?)\s*$/.exec(part);
+    if (!match?.[1] || !match[2]) return [];
+    const hours = Number(match[2]);
+    return hours > 0 ? [{ label: match[1], hours }] : [];
+  });
+}
+
+function parseCourseDetails(value: UnknownRecord): CourseDetails | undefined {
+  const details: CourseDetails = {
+    courseCode: scalarString(value, ['kch', 'KCH']),
+    credits: parseDecimal(scalarString(value, ['xf', 'XF'])),
+    totalHours: parseDecimal(scalarString(value, ['zxs', 'ZXS'])),
+    hours: parseHours(scalarString(value, ['kcxszc', 'KCXSZC'])),
+    assessment: scalarString(value, ['khfsmc', 'KHFSMC']),
+    nature: scalarString(value, ['kcxz', 'KCXZ']),
+    category: scalarString(value, ['kclb', 'KCLB', 'kclbmc', 'KCLBMC']),
+    teachingMode: scalarString(value, ['jxms', 'JXMS']),
+    retake: scalarString(value, ['cxbj', 'CXBJ']) === '1',
+  };
+  const { retake, hours, ...rest } = details;
+  return retake || hours.length > 0 || Object.values(rest).some((field) => field !== null)
+    ? details
+    : undefined;
+}
+
+function detailsOf(value: UnknownRecord): { details?: CourseDetails } {
+  const details = parseCourseDetails(value);
+  return details ? { details } : {};
 }
 
 function parseMeeting(
@@ -357,6 +398,7 @@ function parseMeeting(
     endPeriod: periods.end,
     weeks,
     kind,
+    ...detailsOf(value),
   };
 }
 
