@@ -31,6 +31,20 @@ function fixture(): Timetable {
 }
 
 describe('timetableToIcs', () => {
+  it('leaves out days off and moves classes onto make-up days', () => {
+    const ics = timetableToIcs(fixture(), {
+      weekOneMonday: '2026-09-07',
+      generatedAt: new Date('2026-08-01T00:00:00Z'),
+      schoolDays: {
+        daysOff: [{ date: '2026-09-07', reason: '放假' }],
+        makeUpDays: [{ date: '2026-09-19', week: 3, weekday: 1, reason: '上第三周(周一)的课' }],
+      },
+    });
+    expect(ics.match(/DTSTART;TZID=Asia\/Shanghai:\d{8}/g)).toEqual([
+      'DTSTART;TZID=Asia/Shanghai:20260919',
+    ]);
+  });
+
   it('emits one stable event per concrete teaching week', () => {
     const options = {
       weekOneMonday: '2026-09-07',

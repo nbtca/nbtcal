@@ -16,6 +16,9 @@ export type {
   CourseDetails,
   CreateNbtTimetableClientOptions,
   IcsPeriodTime,
+  SchoolDayAdjustments,
+  SchoolDayOff,
+  SchoolMakeUpDay,
   NbtTimetableClient,
   Timetable,
   TimetableCalendarDay,
@@ -33,6 +36,7 @@ export type {
   Weekday,
 } from './types.js';
 export type {
+  CancelledOccurrence,
   TimetableOccurrence,
   TimetableSchedule,
   TimetableScheduleOptions,

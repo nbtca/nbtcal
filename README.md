@@ -100,6 +100,21 @@ credentials or cookies. Pass `weekOneMonday` when JWXT omits term dates;
 produce structured warnings, and unresolved practice rows keep only
 allowlisted, non-identifying fields.
 
+The weekly timetable ignores holidays. Pass `schoolDays` to
+`createTimetableSchedule` or `timetableToIcs` to leave out classes on days off
+and move classes onto make-up days. `schoolDayAdjustments(events)` from
+`@nbtca/nbtcal` reads both from school calendar entries titled like 国庆节放假
+and 上第七周(周五)的课. With school days set, `occurrences()`, `next()` and the day
+queries follow the moved classes, `rescheduledFrom` marks a class on a make-up
+day, and `cancelled()` lists the classes that do not happen:
+
+```ts
+const schedule = createTimetableSchedule(timetable, {
+  weekOneMonday: '2026-09-07',
+  schoolDays: schoolDayAdjustments(schoolCalendar.inRange(termStart, termEnd)),
+});
+```
+
 Schedules run on campus time (Asia/Shanghai) whatever the host zone.
 `campusIsoDate(date)`, `campusDateTime('2026-09-07', '08:00')` and
 `campusWeekday(date)` convert between instants and campus dates.

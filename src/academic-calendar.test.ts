@@ -4,6 +4,8 @@ import {
   findBreakEvents,
   currentAcademicWindow,
   inferWeekOneMonday,
+  schoolDayAdjustments,
+  teachingWeekNumber,
 } from './academic-calendar.js';
 import type { CalendarEvent } from './types.js';
 
@@ -209,5 +211,43 @@ describe('inferWeekOneMonday', () => {
   it('does not infer the previous term after a completed break', () => {
     const spring = ev('[NBT] 春季学期开始上课', '2026-03-02', '2026-03-03');
     expect(inferWeekOneMonday([spring, SUMMER_2026], new Date('2026-09-15T09:00:00'))).toBeNull();
+  });
+});
+
+describe('schoolDayAdjustments', () => {
+  it('expands days off with an exclusive end and reads make-up days', () => {
+    const adjustments = schoolDayAdjustments([
+      ev('国庆节放假', '2026-10-01', '2026-10-04'),
+      ev('[学校] 中秋节放假', '2026-09-25', '2026-09-26'),
+      ev('上第七周(周五)的课', '2026-10-10', '2026-10-11'),
+      ev('上第十六周（周五）的课', '2027-01-12', '2027-01-13'),
+      ev('校运动会', '2026-10-29', '2026-10-31'),
+      ev('元旦放假', '2027-01-01', '2027-01-02', false),
+    ]);
+    expect(adjustments.daysOff).toEqual([
+      { date: '2026-09-25', reason: '中秋节放假' },
+      { date: '2026-10-01', reason: '国庆节放假' },
+      { date: '2026-10-02', reason: '国庆节放假' },
+      { date: '2026-10-03', reason: '国庆节放假' },
+    ]);
+    expect(adjustments.makeUpDays).toEqual([
+      { date: '2026-10-10', week: 7, weekday: 5, reason: '上第七周(周五)的课' },
+      { date: '2027-01-12', week: 16, weekday: 5, reason: '上第十六周（周五）的课' },
+    ]);
+  });
+});
+
+describe('teachingWeekNumber', () => {
+  it.each([
+    ['7', 7],
+    ['七', 7],
+    ['十', 10],
+    ['十六', 16],
+    ['二十', 20],
+    ['二十三', 23],
+    ['百', null],
+    ['十十', null],
+  ])('reads %s', (text, expected) => {
+    expect(teachingWeekNumber(text)).toBe(expected);
   });
 });

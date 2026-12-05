@@ -13,6 +13,7 @@ import {
   parseIsoDate,
   validateWeekOneMonday,
 } from './date-time.js';
+import { createSchoolDayResolver } from './school-days.js';
 
 const encoder = new TextEncoder();
 
@@ -167,6 +168,7 @@ function buildEvents(
 ): CalendarEventLineData[] {
   const periods = periodMap(timetable, options.periodTimes);
   const uidDomain = normalizeUidDomain(options.uidDomain);
+  const schoolDays = createSchoolDayResolver(options.schoolDays);
   const candidates: CalendarEventCandidate[] = [];
   const duplicateKeys = new Set<string>();
   for (const meeting of timetable.meetings) {
@@ -185,7 +187,13 @@ function buildEvents(
       );
     }
     for (const week of meeting.weeks) {
-      const date = meetingDate(timetable, meeting, week, options.weekOneMonday);
+      const placement = schoolDays.place(
+        week,
+        meeting.weekday,
+        meetingDate(timetable, meeting, week, options.weekOneMonday),
+      );
+      if ('cancelled' in placement) continue;
+      const { date } = placement;
       const classKey = meeting.sourceId
         ? `source:${meeting.sourceId}`
         : `fallback:${stableHash(

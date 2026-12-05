@@ -32,5 +32,6 @@ export {
   findBreakEvents,
   currentAcademicWindow,
   inferWeekOneMonday,
+  schoolDayAdjustments,
 } from './academic-calendar.js';
 export type { AcademicWindow, OnBreak } from './academic-calendar.js';
