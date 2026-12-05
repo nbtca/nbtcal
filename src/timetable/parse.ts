@@ -330,6 +330,8 @@ function parseHours(value: string | null): { label: string; hours: number }[] {
 }
 
 function parseCourseDetails(value: UnknownRecord): CourseDetails | undefined {
+  const enrollment = parseDecimal(scalarString(value, ['xkrs', 'XKRS']));
+  const teacherTitle = scalarString(value, ['zcmc', 'ZCMC']);
   const details: CourseDetails = {
     courseCode: scalarString(value, ['kch', 'KCH']),
     credits: parseDecimal(scalarString(value, ['xf', 'XF'])),
@@ -339,9 +341,9 @@ function parseCourseDetails(value: UnknownRecord): CourseDetails | undefined {
     nature: scalarString(value, ['kcxz', 'KCXZ']),
     category: scalarString(value, ['kclb', 'KCLB', 'kclbmc', 'KCLBMC']),
     teachingMode: scalarString(value, ['jxms', 'JXMS']),
-    enrollment: parseDecimal(scalarString(value, ['xkrs', 'XKRS'])),
-    teacherTitle: scalarString(value, ['zcmc', 'ZCMC']),
     retake: scalarString(value, ['cxbj', 'CXBJ']) === '1',
+    ...(enrollment === null ? {} : { enrollment }),
+    ...(teacherTitle === null ? {} : { teacherTitle }),
   };
   const { retake, hours, ...rest } = details;
   return retake || hours.length > 0 || Object.values(rest).some((field) => field !== null)

@@ -129,6 +129,7 @@ describe('parseTimetablePayload', () => {
       retake: true,
     });
     expect(timetable.meetings[1]).not.toHaveProperty('details');
+    expect(timetable.untimedCourses?.[0]?.details).not.toHaveProperty('enrollment');
     expect(timetable.untimedCourses?.[0]?.details).toMatchObject({
       credits: 0.5,
       assessment: '考查',

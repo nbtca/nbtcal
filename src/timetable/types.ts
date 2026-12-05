@@ -36,9 +36,9 @@ export interface CourseDetails {
   /** Teaching language, such as 中文教学 or 双语教学. */
   teachingMode: string | null;
   /** Students enrolled in the teaching class. */
-  enrollment: number | null;
+  enrollment?: number;
   /** The teachers' titles as one campus string, such as 讲师（高校）. */
-  teacherTitle: string | null;
+  teacherTitle?: string;
   retake: boolean;
 }
 
