@@ -102,6 +102,8 @@ describe('parseTimetablePayload', () => {
             kcxz: '专业',
             kclb: '专业特色课',
             jxms: '双语教学',
+            xkrs: '87',
+            zcmc: '讲师（高校）',
             cxbj: '1',
           },
           { kcmc: '体育', xqj: '2', zcd: '1-16周', jcs: '3-4' },
@@ -122,9 +124,12 @@ describe('parseTimetablePayload', () => {
       nature: '专业',
       category: '专业特色课',
       teachingMode: '双语教学',
+      enrollment: 87,
+      teacherTitle: '讲师（高校）',
       retake: true,
     });
     expect(timetable.meetings[1]).not.toHaveProperty('details');
+    expect(timetable.untimedCourses?.[0]?.details).not.toHaveProperty('enrollment');
     expect(timetable.untimedCourses?.[0]?.details).toMatchObject({
       credits: 0.5,
       assessment: '考查',
