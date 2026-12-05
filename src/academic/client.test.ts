@@ -42,10 +42,17 @@ describe('student records client', () => {
     },
   );
 
-  it('keeps hidden exam times as text and parses published times in campus time', async () => {
+  it('treats unpublished exam fields as missing and parses published times in campus time', async () => {
     const { client } = clientFor(
       page([
-        { ...row, kssj: '未放开不可查', xm: 'Synthetic Student', xh: 'SYNTHETIC-ID' },
+        {
+          ...row,
+          kssj: '未放开不可查',
+          cdmc: '未放开不可查',
+          zwh: '未放开不可查',
+          xm: 'Synthetic Student',
+          xh: 'SYNTHETIC-ID',
+        },
         { ...row, kssj: '2026-12-10(09:00-11:00)', cdmc: 'A101', cdxqmc: 'Campus', zwh: '08' },
       ]),
     );
@@ -57,7 +64,13 @@ describe('student records client', () => {
       location: 'A101',
       seat: '08',
     });
-    expect(data.items[1]).toMatchObject({ start: null, end: null, timeText: '未放开不可查' });
+    expect(data.items[1]).toMatchObject({
+      start: null,
+      end: null,
+      timeText: null,
+      location: null,
+      seat: null,
+    });
     expect(JSON.stringify(data)).not.toMatch(/Synthetic Student|SYNTHETIC-ID|"xm"|"xh"/);
   });
 
