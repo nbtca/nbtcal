@@ -339,6 +339,8 @@ function parseCourseDetails(value: UnknownRecord): CourseDetails | undefined {
     nature: scalarString(value, ['kcxz', 'KCXZ']),
     category: scalarString(value, ['kclb', 'KCLB', 'kclbmc', 'KCLBMC']),
     teachingMode: scalarString(value, ['jxms', 'JXMS']),
+    enrollment: parseDecimal(scalarString(value, ['xkrs', 'XKRS'])),
+    teacherTitle: scalarString(value, ['zcmc', 'ZCMC']),
     retake: scalarString(value, ['cxbj', 'CXBJ']) === '1',
   };
   const { retake, hours, ...rest } = details;
