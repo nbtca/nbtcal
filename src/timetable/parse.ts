@@ -322,10 +322,10 @@ function parseDecimal(value: string | null): number | null {
 function parseHours(value: string | null): { label: string; hours: number }[] {
   if (!value) return [];
   return value.split(/[,，;；]/).flatMap((part) => {
-    const match = /^\s*([^:：]+?)\s*[:：]\s*(\d+(?:\.\d+)?)\s*$/.exec(part);
-    if (!match?.[1] || !match[2]) return [];
-    const hours = Number(match[2]);
-    return hours > 0 ? [{ label: match[1], hours }] : [];
+    const colon = part.search(/[:：]/);
+    const label = part.slice(0, Math.max(0, colon)).trim();
+    const hours = parseDecimal(part.slice(colon + 1).trim());
+    return colon > 0 && label && hours !== null && hours > 0 ? [{ label, hours }] : [];
   });
 }
 

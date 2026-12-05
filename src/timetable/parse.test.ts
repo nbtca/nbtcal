@@ -65,6 +65,25 @@ describe('parseWeekExpression', () => {
 });
 
 describe('parseTimetablePayload', () => {
+  it('reads hour splits in linear time and skips malformed parts', () => {
+    const timetable = parseTimetablePayload(
+      {
+        xsxx: { XNM: '2026', XQM: '3' },
+        kbList: [
+          {
+            kcmc: '课程',
+            xqj: '1',
+            zcd: '1周',
+            jcs: '1-2',
+            kcxszc: `讲课学时 :16,${' '.repeat(50_000)}9,上机学时：x,：8`,
+          },
+        ],
+      },
+      { academicYear: '2026', semester: '3' },
+    );
+    expect(timetable.meetings[0]?.details?.hours).toEqual([{ label: '讲课学时', hours: 16 }]);
+  });
+
   it('reads course details beside each class and leaves out what is missing', () => {
     const timetable = parseTimetablePayload(
       {
