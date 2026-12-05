@@ -1,4 +1,5 @@
 import type { CalendarEvent } from './types.js';
+import type { SchoolDayAdjustments, Weekday } from './timetable/types.js';
 
 const DAY_MS = 86400000;
 
@@ -141,4 +142,69 @@ export function inferWeekOneMonday(events: readonly CalendarEvent[], now: Date):
     .filter((e) => isSemesterStartEvent(e) && e.start.getTime() > now.getTime())
     .sort((a, b) => a.start.getTime() - b.start.getTime())[0];
   return upcoming ? toIsoDate(upcoming.start) : null;
+}
+
+const DAY_OFF_TITLE = /(?:放假|停课)$/u;
+const MAKE_UP_TITLE =
+  /^上第([一二三四五六七八九十\d]{1,3})周[（(]周([一二三四五六日天])[)）]的课$/u;
+const WEEKDAY_NAMES: Readonly<Record<string, Weekday>> = {
+  一: 1,
+  二: 2,
+  三: 3,
+  四: 4,
+  五: 5,
+  六: 6,
+  日: 7,
+  天: 7,
+};
+const DIGITS = '一二三四五六七八九';
+
+/** Reads 七, 十六, 二十 or 12 as a teaching week number. */
+export function teachingWeekNumber(text: string): number | null {
+  if (/^\d{1,2}$/.test(text)) return Number(text);
+  const digit = (value: string): number | null =>
+    value.length === 1 && DIGITS.includes(value) ? DIGITS.indexOf(value) + 1 : null;
+  const [tens = '', ones, extra] = text.split('十');
+  if (extra !== undefined) return null;
+  if (ones === undefined) return digit(tens);
+  const high = tens === '' ? 1 : digit(tens);
+  const low = ones === '' ? 0 : digit(ones);
+  return high === null || low === null ? null : high * 10 + low;
+}
+
+/**
+ * Days off and make-up days from all-day school calendar entries, ready for timetable scheduling. Days
+ * off are entries titled like 国庆节放假, whose end date is exclusive; make-up days are entries titled
+ * like 上第七周(周五)的课.
+ */
+export function schoolDayAdjustments(events: readonly CalendarEvent[]): SchoolDayAdjustments {
+  const daysOff = new Map<string, string>();
+  const makeUpDays = new Map<string, { week: number; weekday: Weekday; reason: string }>();
+  for (const event of events) {
+    const title = institutionalTitle(event);
+    if (!title || !event.isAllDay) continue;
+    const makeUp = MAKE_UP_TITLE.exec(title);
+    if (makeUp) {
+      const week = teachingWeekNumber(makeUp[1] ?? '');
+      const weekday = WEEKDAY_NAMES[makeUp[2] ?? ''];
+      if (week !== null && week >= 1 && weekday !== undefined) {
+        makeUpDays.set(toIsoDate(event.start), { week, weekday, reason: title });
+      }
+      continue;
+    }
+    if (!DAY_OFF_TITLE.test(title)) continue;
+    const last = event.end ? civilDay(event.end) : civilDay(event.start) + 1;
+    for (let day = civilDay(event.start); day < last; day += 1) {
+      const date = new Date(day * DAY_MS);
+      daysOff.set(
+        `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`,
+        title,
+      );
+    }
+  }
+  const byDate = (a: { date: string }, b: { date: string }) => a.date.localeCompare(b.date);
+  return {
+    daysOff: [...daysOff].map(([date, reason]) => ({ date, reason })).sort(byDate),
+    makeUpDays: [...makeUpDays].map(([date, day]) => ({ date, ...day })).sort(byDate),
+  };
 }

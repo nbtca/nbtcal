@@ -217,3 +217,63 @@ describe('findAcademicTerm', () => {
     expect(findAcademicTerm(terms.map((term) => ({ ...term, current: true })))).toBeNull();
   });
 });
+
+describe('createTimetableSchedule with school days', () => {
+  const friday = meeting({ courseName: 'Friday class', weekday: 5, weeks: [1, 2, 3, 4] });
+  const thursday = meeting({ courseName: 'Thursday class', weekday: 4, weeks: [3, 4] });
+  const table: Timetable = { ...timetable(), meetings: [friday, thursday] };
+  const schoolDays = {
+    daysOff: [
+      { date: '2026-09-25', reason: '中秋节放假' },
+      { date: '2026-10-01', reason: '国庆节放假' },
+      { date: '2026-10-02', reason: '国庆节放假' },
+    ],
+    makeUpDays: [
+      { date: '2026-09-20', week: 2, weekday: 5 as const, reason: '上第二周(周五)的课' },
+    ],
+  };
+  const schedule = createTimetableSchedule(table, { weekOneMonday: '2026-09-14', schoolDays });
+
+  it('moves classes onto make-up days and cancels classes on days off', () => {
+    expect(
+      schedule.occurrences().map((o) => [o.meeting.courseName, o.date, o.rescheduledFrom]),
+    ).toEqual([
+      ['Friday class', '2026-09-18', undefined],
+      ['Friday class', '2026-09-20', '2026-09-25'],
+      ['Thursday class', '2026-10-08', undefined],
+      ['Friday class', '2026-10-09', undefined],
+    ]);
+    expect(schedule.cancelled().map((o) => [o.meeting.courseName, o.date, o.reason])).toEqual([
+      ['Thursday class', '2026-10-01', '国庆节放假'],
+      ['Friday class', '2026-10-02', '国庆节放假'],
+    ]);
+  });
+
+  it('answers day queries with the classes that actually run', () => {
+    expect(schedule.meetingsOnDay(1, 7).map((m) => m.courseName)).toEqual(['Friday class']);
+    expect(schedule.meetingsOnDay(2, 5)).toEqual([]);
+    expect(schedule.meetingsOnDay(3, 4)).toEqual([]);
+    expect(schedule.meetingsOnDay(4, 4).map((m) => m.courseName)).toEqual(['Thursday class']);
+    expect(schedule.meetingsInWeek(3)).toEqual([]);
+    expect(schedule.next(new Date('2026-09-19T00:00:00Z'))?.date).toBe('2026-09-20');
+  });
+
+  it('keeps the weekly pattern without school days', () => {
+    const plain = createTimetableSchedule(table, { weekOneMonday: '2026-09-14' });
+    expect(plain.occurrences()).toHaveLength(6);
+    expect(plain.cancelled()).toEqual([]);
+    expect(plain.meetingsInWeek(3).map((m) => m.courseName)).toEqual([
+      'Thursday class',
+      'Friday class',
+    ]);
+  });
+
+  it('rejects malformed school days', () => {
+    expect(() =>
+      createTimetableSchedule(table, {
+        weekOneMonday: '2026-09-14',
+        schoolDays: { daysOff: [{ date: '2026-9-25', reason: 'x' }] },
+      }),
+    ).toThrow(RangeError);
+  });
+});

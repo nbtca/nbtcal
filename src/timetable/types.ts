@@ -161,9 +161,33 @@ export interface IcsPeriodTime {
   end: string;
 }
 
+export interface SchoolDayOff {
+  /** Campus date, YYYY-MM-DD. */
+  date: string;
+  /** Why there are no classes, such as 国庆节放假. */
+  reason: string;
+}
+
+export interface SchoolMakeUpDay {
+  /** Campus date, YYYY-MM-DD, that runs another teaching day's classes. */
+  date: string;
+  week: number;
+  weekday: Weekday;
+  /** The calendar entry, such as 上第七周(周五)的课. */
+  reason: string;
+}
+
+/** Days off and make-up days from the school calendar, which move or cancel weekly classes. */
+export interface SchoolDayAdjustments {
+  daysOff?: readonly SchoolDayOff[];
+  makeUpDays?: readonly SchoolMakeUpDay[];
+}
+
 export interface TimetableToIcsOptions {
   /** Used only when the response does not include an authoritative date map. */
   weekOneMonday?: string;
+  /** Leaves out classes on days off and moves classes onto make-up days. */
+  schoolDays?: SchoolDayAdjustments;
   /** Overrides or supplements the period table returned by JWXT. */
   periodTimes?: Readonly<Record<number, IcsPeriodTime>>;
   generatedAt?: Date;

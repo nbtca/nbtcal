@@ -3,8 +3,10 @@ import {
   type AcademicTerm,
   type Timetable,
   type TimetableMeeting,
+  type SchoolDayAdjustments,
   type Weekday,
 } from './types.js';
+import { createSchoolDayResolver } from './school-days.js';
 import {
   addIsoDays,
   campusDateTime,
@@ -16,6 +18,8 @@ import {
 
 export interface TimetableScheduleOptions {
   weekOneMonday?: string;
+  /** Leaves out classes on days off and moves classes onto make-up days. */
+  schoolDays?: SchoolDayAdjustments;
 }
 
 export interface TimetableOccurrence {
@@ -26,6 +30,16 @@ export interface TimetableOccurrence {
   readonly endTime: string;
   readonly start: Date;
   readonly end: Date;
+  /** The date the class would fall on without a make-up day. */
+  readonly rescheduledFrom?: string;
+}
+
+export interface CancelledOccurrence {
+  readonly meeting: TimetableMeeting;
+  readonly week: number;
+  readonly date: string;
+  /** The day-off entry, such as 国庆节放假, or the make-up day that displaced the class. */
+  readonly reason: string;
 }
 
 export interface TimetableSchedule {
@@ -35,6 +49,8 @@ export interface TimetableSchedule {
   readonly meetingsOnDay: (week: number, weekday: Weekday) => TimetableMeeting[];
   readonly meetingAt: (week: number, weekday: Weekday, period: number) => TimetableMeeting | null;
   readonly occurrences: () => TimetableOccurrence[];
+  /** Classes the school calendar cancels, in date order. */
+  readonly cancelled: () => CancelledOccurrence[];
   readonly next: (after?: Date) => TimetableOccurrence | null;
 }
 
@@ -49,6 +65,8 @@ function requireWeekday(value: number): asserts value is Weekday {
     throw new RangeError('weekday must be an integer from 1 through 7.');
   }
 }
+
+const WEEKDAYS: readonly Weekday[] = [1, 2, 3, 4, 5, 6, 7];
 
 function compareMeetings(a: TimetableMeeting, b: TimetableMeeting): number {
   return (
@@ -137,7 +155,9 @@ export function createTimetableSchedule(
 
   const dates = calendarDateMap(timetable, options.weekOneMonday);
   const periods = new Map(timetable.periods.map((period) => [period.period, period] as const));
-  let occurrenceCache: TimetableOccurrence[] | undefined;
+  const schoolDays = createSchoolDayResolver(options.schoolDays);
+  let occurrenceCache:
+    { held: TimetableOccurrence[]; cancelled: CancelledOccurrence[] } | undefined;
 
   const dateFor = (week: number, weekday: Weekday): string => {
     const authoritative = dates.get(`${week}:${weekday}`);
@@ -151,8 +171,12 @@ export function createTimetableSchedule(
     return addIsoDays(options.weekOneMonday, teachingDayOffset(week, weekday));
   };
 
-  const buildOccurrences = (): TimetableOccurrence[] => {
+  const buildOccurrences = (): {
+    held: TimetableOccurrence[];
+    cancelled: CancelledOccurrence[];
+  } => {
     const occurrences: TimetableOccurrence[] = [];
+    const cancelled: CancelledOccurrence[] = [];
     for (const meeting of timetable.meetings) {
       requireWeekday(meeting.weekday);
       requirePositiveInteger(meeting.startPeriod, 'startPeriod');
@@ -167,7 +191,13 @@ export function createTimetableSchedule(
       }
       for (const week of meeting.weeks) {
         requirePositiveInteger(week, 'week');
-        const date = dateFor(week, meeting.weekday);
+        const naturalDate = dateFor(week, meeting.weekday);
+        const placement = schoolDays.place(week, meeting.weekday, naturalDate);
+        if ('cancelled' in placement) {
+          cancelled.push({ meeting, week, date: naturalDate, reason: placement.cancelled });
+          continue;
+        }
+        const { date } = placement;
         const start = campusDateTime(date, startTime);
         const end = campusDateTime(date, endTime);
         if (end.getTime() <= start.getTime()) {
@@ -176,28 +206,44 @@ export function createTimetableSchedule(
             'A timetable meeting must end after it starts.',
           );
         }
-        occurrences.push({ meeting, week, date, startTime, endTime, start, end });
+        occurrences.push({
+          meeting,
+          week,
+          date,
+          startTime,
+          endTime,
+          start,
+          end,
+          ...(placement.rescheduledFrom ? { rescheduledFrom: placement.rescheduledFrom } : {}),
+        });
       }
     }
-    return occurrences.sort(
+    occurrences.sort(
       (a, b) =>
         a.start.getTime() - b.start.getTime() ||
         a.end.getTime() - b.end.getTime() ||
         compareMeetings(a.meeting, b.meeting),
     );
+    cancelled.sort((a, b) => a.date.localeCompare(b.date) || compareMeetings(a.meeting, b.meeting));
+    return { held: occurrences, cancelled };
   };
 
   const allOccurrences = (): TimetableOccurrence[] => {
     occurrenceCache ??= buildOccurrences();
-    return occurrenceCache;
+    return occurrenceCache.held;
   };
+
+  const weeklyMeetings = (week: number, weekday: Weekday): TimetableMeeting[] =>
+    timetable.meetings.filter(
+      (meeting) => meeting.weekday === weekday && meeting.weeks.includes(week),
+    );
 
   const meetingsOnDay = (week: number, weekday: Weekday): TimetableMeeting[] => {
     requirePositiveInteger(week, 'week');
     requireWeekday(weekday);
-    return timetable.meetings
-      .filter((meeting) => meeting.weekday === weekday && meeting.weeks.includes(week))
-      .sort(compareMeetings);
+    if (!options.schoolDays) return weeklyMeetings(week, weekday).sort(compareMeetings);
+    const slot = schoolDays.slotOn(dateFor(week, weekday), week, weekday);
+    return slot ? weeklyMeetings(slot.week, slot.weekday).sort(compareMeetings) : [];
   };
 
   return {
@@ -218,9 +264,14 @@ export function createTimetableSchedule(
     },
     meetingsInWeek(week) {
       requirePositiveInteger(week, 'week');
-      return timetable.meetings
-        .filter((meeting) => meeting.weeks.includes(week))
-        .sort(compareMeetings);
+      if (!options.schoolDays) {
+        return timetable.meetings
+          .filter((meeting) => meeting.weeks.includes(week))
+          .sort(compareMeetings);
+      }
+      return [...new Set(WEEKDAYS.flatMap((weekday) => meetingsOnDay(week, weekday)))].sort(
+        compareMeetings,
+      );
     },
     meetingsOnDay(week, weekday) {
       return meetingsOnDay(week, weekday);
@@ -235,6 +286,10 @@ export function createTimetableSchedule(
     },
     occurrences() {
       return allOccurrences().map(copyOccurrence);
+    },
+    cancelled() {
+      allOccurrences();
+      return (occurrenceCache?.cancelled ?? []).map((entry) => ({ ...entry }));
     },
     next(after = new Date()) {
       if (!Number.isFinite(after.getTime())) throw new TypeError('after must be valid.');
