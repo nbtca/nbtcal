@@ -1,6 +1,6 @@
 {
   "name": "@nbtca/nbtcal",
-  "version": "0.4.5",
+  "version": "0.4.6",
   "description": "Data-only calendar library for public feeds, personal timetables, exams, and grades.",
   "type": "module",
   "main": "dist/index.js",
