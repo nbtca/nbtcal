@@ -26,11 +26,15 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+// The campus system fills fields it has not published yet with this phrase instead of leaving them empty.
+const UNPUBLISHED = /^未放开(?:不可查)?$/;
+
 function text(row: Record<string, unknown>, key: string): string | null {
   const value = row[key];
   if (typeof value !== 'string' && (typeof value !== 'number' || !Number.isFinite(value)))
     return null;
-  return String(value).trim() || null;
+  const trimmed = String(value).trim();
+  return trimmed && !UNPUBLISHED.test(trimmed) ? trimmed : null;
 }
 
 function decimal(row: Record<string, unknown>, key: string): number | null {

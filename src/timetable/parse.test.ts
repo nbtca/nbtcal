@@ -65,6 +65,73 @@ describe('parseWeekExpression', () => {
 });
 
 describe('parseTimetablePayload', () => {
+  it('reads hour splits in linear time and skips malformed parts', () => {
+    const timetable = parseTimetablePayload(
+      {
+        xsxx: { XNM: '2026', XQM: '3' },
+        kbList: [
+          {
+            kcmc: '课程',
+            xqj: '1',
+            zcd: '1周',
+            jcs: '1-2',
+            kcxszc: `讲课学时 :16,${' '.repeat(50_000)}9,上机学时：x,：8`,
+          },
+        ],
+      },
+      { academicYear: '2026', semester: '3' },
+    );
+    expect(timetable.meetings[0]?.details?.hours).toEqual([{ label: '讲课学时', hours: 16 }]);
+  });
+
+  it('reads course details beside each class and leaves out what is missing', () => {
+    const timetable = parseTimetablePayload(
+      {
+        xsxx: { XNM: '2026', XQM: '3' },
+        kbList: [
+          {
+            kcmc: '财务分析',
+            xqj: '1',
+            zcd: '1-16周',
+            jcs: '1-2',
+            kch: '20134268',
+            xf: '3.0',
+            zxs: '48',
+            kcxszc: '讲课学时:16,上机学时:32',
+            khfsmc: '考试',
+            kcxz: '专业',
+            kclb: '专业特色课',
+            jxms: '双语教学',
+            cxbj: '1',
+          },
+          { kcmc: '体育', xqj: '2', zcd: '1-16周', jcs: '3-4' },
+        ],
+        sjkList: [{ kcmc: '体能测试', qsjsz: '第16周', xf: '0.5', khfsmc: '考查' }],
+      },
+      { academicYear: '2026', semester: '3' },
+    );
+    expect(timetable.meetings[0]?.details).toEqual({
+      courseCode: '20134268',
+      credits: 3,
+      totalHours: 48,
+      hours: [
+        { label: '讲课学时', hours: 16 },
+        { label: '上机学时', hours: 32 },
+      ],
+      assessment: '考试',
+      nature: '专业',
+      category: '专业特色课',
+      teachingMode: '双语教学',
+      retake: true,
+    });
+    expect(timetable.meetings[1]).not.toHaveProperty('details');
+    expect(timetable.untimedCourses?.[0]?.details).toMatchObject({
+      credits: 0.5,
+      assessment: '考查',
+      retake: false,
+    });
+  });
+
   it('normalizes meetings, periods, and authoritative calendar dates', () => {
     const timetable = parseTimetablePayload(
       {

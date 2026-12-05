@@ -13,6 +13,7 @@ export type {
   AcademicTerm,
   AcademicTermRef,
   AuthenticatedTransport,
+  CourseDetails,
   CreateNbtTimetableClientOptions,
   IcsPeriodTime,
   NbtTimetableClient,
