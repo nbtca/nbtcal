@@ -1,15 +1,27 @@
 # @nbtca/nbtcal
 
+[![npm](https://img.shields.io/npm/v/@nbtca/nbtcal)](https://www.npmjs.com/package/@nbtca/nbtcal)
+[![CI](https://github.com/nbtca/nbtcal/actions/workflows/ci.yml/badge.svg)](https://github.com/nbtca/nbtcal/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/npm/l/@nbtca/nbtcal)](LICENSE)
+
 Typed ESM library for three NBTCA calendars: the club events feed, the school
 calendar, and a student's timetable from the campus system. It parses feeds,
 expands recurring events, answers date queries, builds heatmaps, and writes
 ICS. It never handles credentials, sessions, files, or UI.
+
+| Entry point               | Contents                                                         |
+| ------------------------- | ---------------------------------------------------------------- |
+| `@nbtca/nbtcal`           | [Club and school calendar feeds](#usage), queries, heatmaps, ICS |
+| `@nbtca/nbtcal/timetable` | [Personal timetable](#personal-timetable) client, schedule, ICS  |
+| `@nbtca/nbtcal/academic`  | [Exams and grades](#personal-exams-and-grades) client, exam ICS  |
 
 ## Install
 
 ```bash
 npm install @nbtca/nbtcal
 ```
+
+Requires Node.js 20.12 or later. The package is ESM only.
 
 ## Usage
 
@@ -162,8 +174,13 @@ their transport. Errors expose a `StudentRecordsError` code without raw response
 ## Development
 
 ```bash
+npm ci
 npm run check
 ```
+
+`npm run check` runs formatting, lint, type checks, tests, a packed-package
+smoke test, and `npm audit`. See [SECURITY.md](SECURITY.md) for the data
+boundary and how to report vulnerabilities.
 
 ## License
 
