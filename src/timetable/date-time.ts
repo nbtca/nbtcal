@@ -6,6 +6,12 @@ const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TIME_PATTERN = /^(\d{2}):(\d{2})$/;
 
 export const CAMPUS_TIME_ZONE = 'Asia/Shanghai';
+const CAMPUS_DATE_FORMATTER = new Intl.DateTimeFormat('en', {
+  timeZone: CAMPUS_TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
 
 export interface IsoDateParts {
   year: number;
@@ -80,12 +86,7 @@ export function validateWeekOneMonday(value: string): void {
 
 export function campusIsoDate(value: Date): string {
   if (!Number.isFinite(value.getTime())) throw new TypeError('date must be valid.');
-  const parts = new Intl.DateTimeFormat('en', {
-    timeZone: CAMPUS_TIME_ZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(value);
+  const parts = CAMPUS_DATE_FORMATTER.formatToParts(value);
   const part = (type: Intl.DateTimeFormatPartTypes): string =>
     parts.find((candidate) => candidate.type === type)?.value ?? '';
   return `${part('year')}-${part('month')}-${part('day')}`;

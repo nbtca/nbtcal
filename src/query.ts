@@ -631,13 +631,20 @@ const HEATMAP_DEFAULT_TIME_ZONE = 'Asia/Shanghai';
 
 // The calendar date (YYYY-MM-DD) of an instant as seen in a given IANA time
 // zone. en-CA formats as an ISO-style YYYY-MM-DD string.
+const civilDateFormatters = new Map<string, Intl.DateTimeFormat>();
+
 function civilDateKey(date: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(date);
+  let formatter = civilDateFormatters.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    civilDateFormatters.set(timeZone, formatter);
+  }
+  return formatter.format(date);
 }
 
 // A UTC-midnight proxy Date for an instant's civil date in the target zone,
